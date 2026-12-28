@@ -283,6 +283,14 @@ export default function HomePage() {
               {customApiKey ? "Custom Key Active" : "Server Trial Key Active"}
             </button>
             <a
+              href="https://github.com/vivs18-star/pricemend-commerce-shield"
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1 rounded-lg border border-slate-800 bg-slate-900/60 px-3 py-1.5 text-xs text-slate-300 hover:border-slate-700 hover:text-white"
+            >
+              GitHub <ExternalLink className="h-3 w-3" />
+            </a>
+            <a
               href="https://pricemend.com/docs"
               target="_blank"
               rel="noreferrer"
