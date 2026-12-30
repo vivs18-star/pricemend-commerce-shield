@@ -241,10 +241,57 @@ export default function HomePage() {
     }
   }
 
+  const recallResale = recallResult?.resale as Record<string, unknown> | undefined;
   const recallVerdict = String(
-    (recallResult?.resale as Record<string, unknown> | undefined)?.verdict ||
+    recallResale?.verdict ||
       (recallResult?.recalled ? "do_not_sell" : recallResult ? "no_recall_found" : "")
-  );
+  ).toLowerCase();
+
+  const recallMatches = Array.isArray(recallResult?.matches)
+    ? (recallResult.matches as Record<string, unknown>[])
+    : [];
+
+  const recallStatusMeta = (() => {
+    if (recallVerdict === "do_not_sell" || Boolean(recallResult?.recalled)) {
+      return {
+        tone: "danger" as const,
+        badgeText: "RECALL MATCH FOUND",
+        guidance:
+          String(recallResale?.reason || recallResale?.guidance || "") ||
+          "Active recall match detected. Do not list or resell this item.",
+        containerClass: "border-rose-500/40 bg-rose-500/10",
+        badgeClass: "bg-rose-500/20 text-rose-300 ring-1 ring-rose-500/40",
+        titleClass: "text-rose-200",
+      };
+    }
+    if (
+      recallVerdict === "verify" ||
+      recallVerdict === "manual_review" ||
+      recallVerdict === "caution" ||
+      recallMatches.length > 0
+    ) {
+      return {
+        tone: "warning" as const,
+        badgeText: "MANUAL CHECK REQUIRED",
+        guidance:
+          String(recallResale?.reason || recallResale?.guidance || "") ||
+          "Do not assume safe to list — verify exact model, lot, or recall history before listing.",
+        containerClass: "border-amber-500/40 bg-amber-500/10",
+        badgeClass: "bg-amber-500/20 text-amber-300 ring-1 ring-amber-500/40",
+        titleClass: "text-amber-200",
+      };
+    }
+    return {
+      tone: "clear" as const,
+      badgeText: "NO ACTIVE RECALL",
+      guidance:
+        String(recallResale?.reason || recallResale?.guidance || "") ||
+        "No active CPSC, FDA, or NHTSA recall found for this query.",
+      containerClass: "border-slate-800 bg-slate-950/80",
+      badgeClass: "bg-emerald-500/20 text-emerald-300 ring-1 ring-emerald-500/40",
+      titleClass: "text-white",
+    };
+  })();
 
   const eligibility = returnResult?.eligibility as Record<string, unknown> | undefined;
   const merchantScore = returnResult?.merchantScore as Record<string, unknown> | undefined;
@@ -469,39 +516,49 @@ export default function HomePage() {
                 </div>
               ) : (
                 <div className="space-y-4">
-                  <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-800 bg-slate-950/80 p-4">
-                    <div className="flex items-center gap-3">
-                      {recallVerdict === "do_not_sell" || Boolean(recallResult.recalled) ? (
-                        <AlertTriangle className="h-7 w-7 text-rose-400" />
-                      ) : (
-                        <CheckCircle2 className="h-7 w-7 text-emerald-400" />
-                      )}
-                      <div>
-                        <div className="text-xs uppercase tracking-wider text-slate-400">Resale Verdict</div>
-                        <div className="text-lg font-bold text-white">
-                          {recallVerdict.replace(/_/g, " ").toUpperCase()}
+                  <div className={`rounded-xl border p-4 ${recallStatusMeta.containerClass}`}>
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <div className="flex items-center gap-3">
+                        {recallStatusMeta.tone === "danger" ? (
+                          <AlertTriangle className="h-7 w-7 text-rose-400" />
+                        ) : recallStatusMeta.tone === "warning" ? (
+                          <ShieldAlert className="h-7 w-7 text-amber-400" />
+                        ) : (
+                          <CheckCircle2 className="h-7 w-7 text-emerald-400" />
+                        )}
+                        <div>
+                          <div className="text-xs uppercase tracking-wider text-slate-400">Resale Verdict</div>
+                          <div className={`text-lg font-bold ${recallStatusMeta.titleClass}`}>
+                            {recallVerdict.replace(/_/g, " ").toUpperCase()}
+                          </div>
                         </div>
                       </div>
+                      <span className={`rounded-full px-3 py-1 text-xs font-semibold ${recallStatusMeta.badgeClass}`}>
+                        {recallStatusMeta.badgeText}
+                      </span>
                     </div>
-                    <span
-                      className={`rounded-full px-3 py-1 text-xs font-semibold ${
-                        recallResult.recalled
-                          ? "bg-rose-500/20 text-rose-300 ring-1 ring-rose-500/40"
-                          : "bg-emerald-500/20 text-emerald-300 ring-1 ring-emerald-500/40"
-                      }`}
-                    >
-                      {recallResult.recalled ? "RECALL MATCH FOUND" : "NO ACTIVE RECALL"}
-                    </span>
+                    <p className="mt-2.5 text-xs leading-relaxed text-slate-300">
+                      {recallStatusMeta.guidance}
+                    </p>
                   </div>
 
-                  {Array.isArray(recallResult.matches) && recallResult.matches.length > 0 && (
+                  {recallMatches.length > 0 && (
                     <div className="space-y-2">
                       <div className="text-xs font-semibold text-slate-300">
-                        Matched Recalls ({recallResult.matches.length})
+                        Matched Recalls ({recallMatches.length})
                       </div>
-                      {recallResult.matches.slice(0, 3).map((m: Record<string, unknown>, i: number) => (
+                      {recallMatches.slice(0, 3).map((m, i) => (
                         <div key={i} className="rounded-xl border border-slate-800 bg-slate-950/60 p-3 text-xs">
-                          <div className="font-semibold text-rose-300">{String(m.title || m.product_name || "Recall Notice")}</div>
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <span className="font-semibold text-rose-300">
+                              {String(m.title || m.product_name || "Recall Notice")}
+                            </span>
+                            {(m.agency || m.recall_date) ? (
+                              <span className="font-mono text-[11px] text-slate-400">
+                                {[m.agency, m.recall_date].filter(Boolean).map(String).join(" · ")}
+                              </span>
+                            ) : null}
+                          </div>
                           <div className="mt-1 text-slate-400">{String(m.hazard || m.remedy || m.description || "")}</div>
                         </div>
                       ))}
